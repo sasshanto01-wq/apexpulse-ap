@@ -2,7 +2,7 @@
   "expo": {
     "name": "ApexPulse AI",
     "slug": "apexpulse-ai",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "orientation": "portrait",
     "newArchEnabled": true,
     "userInterfaceStyle": "dark",
@@ -22,13 +22,11 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#070B12"
-      },
-      "permissions": [
-        "android.permission.RECORD_AUDIO"
-      ]
+      }
     },
     "plugins": [
-      "expo-image-picker"
+      "expo-image-picker",
+      "expo-secure-store"
     ],
     "extra": {
       "eas": {

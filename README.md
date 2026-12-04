@@ -21,16 +21,22 @@ The `preview` EAS profile is configured for an internal APK. After signing in to
 - Live Binance spot candles and streaming price updates for BTCUSDT and ETHUSDT when the device is online.
 - Explicit SAMPLE labels for Forex, stocks, and indices, which need a configured licensed data provider.
 - Screenshot upload from the photo library.
-- A backend analysis client that validates a structured result before displaying and saving it.
+- Direct FreeModel vision analysis for uploaded chart screenshots and recent live Binance crypto candles.
+- API keys encrypted on-device with Expo SecureStore; the build contains no provider key.
+- Dynamic model discovery, restricted to the provider’s published free models that report Vision capability, with clear quota/authentication errors.
 - Signal history, local profile demo, preferences, and device-local persistence.
 - Reduced-motion-aware onboarding and signal entrances.
 - No broker connection, order placement, or auto-trading.
 
-## Configure AI analysis
+## Connect free AI analysis
 
-The mobile client never contains model credentials. Configure `EXPO_PUBLIC_ANALYSIS_API_URL` as the URL of your authenticated HTTPS backend, then restart Expo. See [`server/README.md`](server/README.md) for the request and response contract. The backend should keep provider keys on the server, authenticate users, validate model output, and rate limit uploads.
+1. Create a FreeModel account at [freemodel.in](https://freemodel.in), complete any account verification shown in its dashboard, and create an API key with model-list and inference access.
+2. In ApexPulse, open **Profile → AI connection**, paste the key into the app, and tap **Connect FreeModel**.
+3. Choose one of the free vision models the app discovers. Then open **Analyze**, upload a screenshot, or analyze currently streaming BTC/ETH candles.
 
-Without this endpoint configured, the Analyze screen explains that AI is unavailable and displays no fabricated prediction. The client accepts optional screenshot input; without an image, the backend can analyze the selected symbol and timeframe from its own market data.
+The key is stored in Android encrypted storage on this device. Do not send it in chat or add it to an `EXPO_PUBLIC_` variable. FreeModel currently documents a free token allowance, verification requirement, rate limits, image support and a 5 MB per-image limit; availability and allowances can change. See [FreeModel free plan](https://freemodel.in/docs/free-plan) and [vision guide](https://freemodel.in/docs/vision). Images are sent to FreeModel for analysis.
+
+Forex, stock and index quotes in this app are sample values until a licensed live-data source is connected. For those markets, upload a real chart screenshot before requesting an analysis. The AI result is probabilistic analysis, not a guaranteed outcome or financial advice.
 
 ## Market data
 
