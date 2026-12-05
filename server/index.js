@@ -5,6 +5,9 @@ const PORT = Number(process.env.PORT || 8787);
 const HOST = "0.0.0.0";
 const DEFAULT_MODEL = process.env.ROAR_MODEL || "qwen3.8-omni-flash";
 const MAX_BODY_BYTES = 12 * 1024 * 1024;
+const rateBuckets = new Map();
+const RATE_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT = 12;
 
 const server = http.createServer(async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -31,6 +34,19 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method !== "POST" || url.pathname !== "/api/analyze") {
     return send(res, 404, { error: { message: "Route not found" } });
+  }
+
+  const clientIp = (req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").toString().split(",")[0].trim();
+  const now = Date.now();
+  const bucket = rateBuckets.get(clientIp);
+  if (!bucket || now - bucket.startedAt >= RATE_WINDOW_MS) {
+    rateBuckets.set(clientIp, { startedAt: now, count: 1 });
+  } else {
+    bucket.count += 1;
+    if (bucket.count > RATE_LIMIT) {
+      res.setHeader("Retry-After", "60");
+      return send(res, 429, { error: { message: "Too many analysis requests. Wait one minute and try again." } });
+    }
   }
 
   if (!process.env.ROAR_API_KEY || !process.env.ROAR_BASE_URL) {
