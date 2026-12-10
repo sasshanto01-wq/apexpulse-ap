@@ -2,7 +2,7 @@
   "expo": {
     "name": "ApexPulse AI",
     "slug": "apexpulse-ai",
-    "version": "1.0.2",
+    "version": "1.0.5",
     "orientation": "portrait",
     "newArchEnabled": true,
     "userInterfaceStyle": "dark",
@@ -26,7 +26,8 @@
     },
     "plugins": [
       "expo-image-picker",
-      "expo-secure-store"
+      "expo-secure-store",
+      "./plugins/withLocalhostCleartext"
     ],
     "extra": {
       "eas": {
