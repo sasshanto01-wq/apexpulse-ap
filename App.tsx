@@ -40,6 +40,7 @@ type Market = {
   up: boolean;
   bars: number[];
   live?: boolean;
+  binany?: boolean;
 };
 
 const KEY = 'apexpulse:v2';
@@ -56,12 +57,29 @@ const DEFAULT_BACKEND_URL =
 const MARKETS: Market[] = [
   { symbol: 'BTCUSDT', pair: 'BTCUSDT', name: 'Bitcoin / Tether', asset: 'Crypto', price: '—', change: '', up: true, bars: [25, 35, 28, 48, 40, 58, 45, 66, 60, 78, 70, 88], live: true },
   { symbol: 'ETHUSDT', pair: 'ETHUSDT', name: 'Ethereum / Tether', asset: 'Crypto', price: '—', change: '', up: true, bars: [20, 30, 25, 44, 38, 54, 48, 66, 58, 72, 66, 88], live: true },
-  { symbol: 'EURUSD', pair: 'EURUSD', name: 'Euro / US Dollar', asset: 'Forex', price: '1.08426', change: '+0.42%', up: true, bars: [22, 34, 29, 45, 41, 54, 48, 64, 58, 74, 68, 88] },
-  { symbol: 'XAUUSD', pair: 'XAUUSD', name: 'Gold / US Dollar', asset: 'Commodities', price: '2,338.40', change: '+0.86%', up: true, bars: [22, 32, 27, 42, 38, 56, 48, 64, 58, 76, 68, 90] },
+  { symbol: 'BTCXAU', pair: 'BTCXAU', name: 'Bitcoin / Gold', asset: 'Crypto', price: '36.42', change: '+1.14%', up: true, bars: [24, 31, 29, 44, 41, 56, 52, 65, 61, 74, 71, 86], binany: true },
+  { symbol: 'CRYPTOIDX', pair: 'CRYPTOIDX', name: 'Crypto Index', asset: 'Indices', price: '1,428.60', change: '+0.94%', up: true, bars: [26, 33, 30, 42, 46, 52, 49, 63, 59, 72, 69, 82], binany: true },
+  { symbol: 'ASIAGROWTH', pair: 'ASIAGROWTH', name: 'Asia Growth Index', asset: 'Indices', price: '5,842.15', change: '+0.52%', up: true, bars: [28, 34, 32, 39, 44, 48, 53, 58, 62, 68, 73, 79], binany: true },
+  { symbol: 'AIIDX', pair: 'AIIDX', name: 'AI Index', asset: 'Indices', price: '2,914.80', change: '+1.38%', up: true, bars: [20, 29, 27, 43, 40, 57, 54, 69, 66, 79, 75, 91], binany: true },
+  { symbol: 'XAUUSD', pair: 'XAUUSD', name: 'Gold / US Dollar', asset: 'Commodities', price: '2,338.40', change: '+0.86%', up: true, bars: [22, 32, 27, 42, 38, 56, 48, 64, 58, 76, 68, 90], binany: true },
+  { symbol: 'NATGASIDX', pair: 'NATGASIDX', name: 'Natural Gas Index', asset: 'Commodities', price: '3.184', change: '−0.41%', up: false, bars: [76, 71, 74, 63, 66, 56, 59, 48, 51, 42, 45, 36], binany: true },
+  { symbol: 'EURUSD', pair: 'EURUSD', name: 'Euro / US Dollar', asset: 'Forex', price: '1.08426', change: '+0.42%', up: true, bars: [22, 34, 29, 45, 41, 54, 48, 64, 58, 74, 68, 88], binany: true },
   { symbol: 'NAS100', pair: 'NAS100', name: 'Nasdaq 100', asset: 'Indices', price: '18,420.8', change: '+0.31%', up: true, bars: [30, 26, 40, 34, 48, 44, 60, 52, 70, 64, 82, 76] },
   { symbol: 'GBPUSD', pair: 'GBPUSD', name: 'British Pound / US Dollar', asset: 'Forex', price: '1.27184', change: '−0.18%', up: false, bars: [78, 70, 82, 65, 68, 55, 60, 48, 52, 40, 45, 32] },
   { symbol: 'AAPL', pair: 'AAPL', name: 'Apple Inc.', asset: 'Stocks', price: '214.40', change: '+0.67%', up: true, bars: [25, 35, 31, 45, 40, 55, 50, 65, 61, 72, 69, 84] },
 ];
+
+const BINANY_STAR_SYMBOLS = [
+  'BTCXAU',
+  'CRYPTOIDX',
+  'ASIAGROWTH',
+  'AIIDX',
+  'XAUUSD',
+  'NATGASIDX',
+  'EURUSD',
+];
+
+const DEFAULT_WATCH = Array.from(new Set(['BTCUSDT', 'ETHUSDT', ...BINANY_STAR_SYMBOLS]));
 
 const TFS = [
   { value: '1m', label: '1 MINUTE', sub: 'Scalping · fast momentum' },
@@ -307,6 +325,11 @@ function MarketRow({
           <View style={s.inline}>
             <Text style={s.marketSymbol}>{m.symbol}</Text>
             {m.live && <View style={s.liveDot} />}
+            {m.binany && (
+              <View style={s.binanyBadge}>
+                <Text style={s.binanyBadgeText}>BINANY</Text>
+              </View>
+            )}
           </View>
           <Text style={s.marketName}>{m.name}</Text>
         </View>
@@ -483,7 +506,8 @@ function SignalCard({
 export default function App() {
   const reduced = useReducedMotion();
   const [tab, setTab] = useState<Tab>('Signal');
-  const [watch, setWatch] = useState<string[]>(['BTCUSDT', 'ETHUSDT', 'EURUSD', 'XAUUSD']);
+  const [watch, setWatch] = useState<string[]>(DEFAULT_WATCH);
+  const [binanySeeded, setBinanySeeded] = useState(true);
   const [symbol, setSymbol] = useState('BTCUSDT');
   const [tf, setTf] = useState('1m');
   const [candles, setCandles] = useState<Candle[]>([]);
@@ -569,7 +593,13 @@ export default function App() {
         if (raw) {
           const d = JSON.parse(raw);
           setOnboard(!!d.onboard);
-          setWatch(d.watch || ['BTCUSDT', 'ETHUSDT', 'EURUSD', 'XAUUSD']);
+          const savedWatch = Array.isArray(d.watch) ? d.watch : DEFAULT_WATCH;
+          setWatch(
+            d.binanySeeded
+              ? savedWatch
+              : Array.from(new Set([...savedWatch, ...BINANY_STAR_SYMBOLS]))
+          );
+          setBinanySeeded(true);
           setRisk(d.risk || 'Moderate');
           setExperience(d.experience || 'Intermediate');
           setPrefs(d.prefs || ['Crypto', 'Forex']);
@@ -605,6 +635,7 @@ export default function App() {
         JSON.stringify({
           onboard,
           watch,
+          binanySeeded,
           risk,
           experience,
           prefs,
@@ -618,7 +649,7 @@ export default function App() {
         })
       ).catch(() => {});
     }
-  }, [hydrated, onboard, watch, risk, experience, prefs, history, signed, email, model, provider, backendUrl, roarModel]);
+  }, [hydrated, onboard, watch, binanySeeded, risk, experience, prefs, history, signed, email, model, provider, backendUrl, roarModel]);
 
   useEffect(() => {
     if (!selected.live) {
@@ -1031,7 +1062,7 @@ export default function App() {
       value: m.symbol,
       label: m.symbol,
       badge: m.asset === 'Crypto' ? '₿' : m.symbol.slice(0, 2),
-      sub: `${m.name} · ${m.live ? 'LIVE SPOT' : 'SAMPLE'}`,
+      sub: `${m.name} · ${m.live ? 'LIVE SPOT' : m.binany ? 'BINANY · SAMPLE' : 'SAMPLE'}`,
       live: m.live,
     }));
   }, [markets, marketScope]);
@@ -1295,7 +1326,7 @@ export default function App() {
     if (tab === 'Markets') {
       const filtered = markets.filter(
         (m) =>
-          (assetFilter === 'All' || m.asset === assetFilter) &&
+          (assetFilter === 'All' || (assetFilter === 'Binany' ? !!m.binany : m.asset === assetFilter)) &&
           `${m.symbol} ${m.name}`.toLowerCase().includes(search.toLowerCase())
       );
       return (
@@ -1312,7 +1343,7 @@ export default function App() {
             />
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filterRow}>
-            {['All', 'Forex', 'Crypto', 'Stocks', 'Indices', 'Commodities'].map((f) => (
+            {['All', 'Binany', 'Forex', 'Crypto', 'Stocks', 'Indices', 'Commodities'].map((f) => (
               <Pill key={f} active={assetFilter === f} onPress={() => setAssetFilter(f)}>
                 {f}
               </Pill>
@@ -1846,7 +1877,14 @@ export default function App() {
               style={[s.primary, { marginTop: 18, opacity: ack && prefs.length ? 1 : 0.46 }]}
               onPress={() => {
                 if (ack && prefs.length) {
-                  setWatch(MARKETS.filter((m) => prefs.includes(m.asset)).slice(0, 4).map((m) => m.symbol));
+                  setWatch(
+                    Array.from(
+                      new Set([
+                        ...BINANY_STAR_SYMBOLS,
+                        ...MARKETS.filter((m) => prefs.includes(m.asset)).map((m) => m.symbol),
+                      ])
+                    )
+                  );
                   setOnboard(true);
                 } else {
                   Alert.alert('Finish your setup', 'Choose at least one market and acknowledge the risk note.');
@@ -2248,6 +2286,15 @@ const s = StyleSheet.create({
   price: { fontSize: 10, color: C.text, fontWeight: '800', fontVariant: ['tabular-nums'] },
   change: { fontSize: 9, fontWeight: '700', marginTop: 4 },
   liveDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: C.green },
+  binanyBadge: {
+    borderRadius: 5,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    backgroundColor: 'rgba(251, 191, 36, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(251, 191, 36, 0.4)',
+  },
+  binanyBadgeText: { fontSize: 7, fontWeight: '900', color: C.gold, letterSpacing: 0.5 },
   starButton: { width: 34, alignItems: 'center', justifyContent: 'center' },
   signalCard: { padding: 15 },
   signalHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
