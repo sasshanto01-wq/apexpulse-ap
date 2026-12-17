@@ -26,22 +26,20 @@ import {
   SignalGeneratedModal,
   WaitingSignalModal,
 } from './src/SignalModals';
+import {
+  BINANY_STAR_SYMBOLS,
+  Candle,
+  DEFAULT_WATCH,
+  fetchAllMarketQuotes,
+  fetchMarketSnapshot,
+  Market,
+  MarketQuote,
+  MARKETS,
+  subscribeBinanceMarket,
+} from './src/marketFeeds';
 
 type Tab = 'Signal' | 'Markets' | 'Bot' | 'History' | 'Profile';
-type Candle = { time: number; open: number; high: number; low: number; close: number };
 type Signal = ModalSignal;
-type Market = {
-  symbol: string;
-  pair: string;
-  name: string;
-  asset: 'Forex' | 'Crypto' | 'Stocks' | 'Indices' | 'Commodities';
-  price: string;
-  change: string;
-  up: boolean;
-  bars: number[];
-  live?: boolean;
-  binany?: boolean;
-};
 
 const KEY = 'apexpulse:v2';
 const FM_KEY = 'apexpulse_freemodel_key';
@@ -53,33 +51,6 @@ const ROAR_VISION_DEFAULT = 'gemini-3.8-flash';
 declare const process: { env: { EXPO_PUBLIC_ANALYSIS_API_URL?: string } };
 const DEFAULT_BACKEND_URL =
   process.env.EXPO_PUBLIC_ANALYSIS_API_URL || 'http://127.0.0.1:8787/api/analyze';
-
-const MARKETS: Market[] = [
-  { symbol: 'BTCUSDT', pair: 'BTCUSDT', name: 'Bitcoin / Tether', asset: 'Crypto', price: '—', change: '', up: true, bars: [25, 35, 28, 48, 40, 58, 45, 66, 60, 78, 70, 88], live: true },
-  { symbol: 'ETHUSDT', pair: 'ETHUSDT', name: 'Ethereum / Tether', asset: 'Crypto', price: '—', change: '', up: true, bars: [20, 30, 25, 44, 38, 54, 48, 66, 58, 72, 66, 88], live: true },
-  { symbol: 'BTCXAU', pair: 'BTCXAU', name: 'Bitcoin / Gold', asset: 'Crypto', price: '36.42', change: '+1.14%', up: true, bars: [24, 31, 29, 44, 41, 56, 52, 65, 61, 74, 71, 86], binany: true },
-  { symbol: 'CRYPTOIDX', pair: 'CRYPTOIDX', name: 'Crypto Index', asset: 'Indices', price: '1,428.60', change: '+0.94%', up: true, bars: [26, 33, 30, 42, 46, 52, 49, 63, 59, 72, 69, 82], binany: true },
-  { symbol: 'ASIAGROWTH', pair: 'ASIAGROWTH', name: 'Asia Growth Index', asset: 'Indices', price: '5,842.15', change: '+0.52%', up: true, bars: [28, 34, 32, 39, 44, 48, 53, 58, 62, 68, 73, 79], binany: true },
-  { symbol: 'AIIDX', pair: 'AIIDX', name: 'AI Index', asset: 'Indices', price: '2,914.80', change: '+1.38%', up: true, bars: [20, 29, 27, 43, 40, 57, 54, 69, 66, 79, 75, 91], binany: true },
-  { symbol: 'XAUUSD', pair: 'XAUUSD', name: 'Gold / US Dollar', asset: 'Commodities', price: '2,338.40', change: '+0.86%', up: true, bars: [22, 32, 27, 42, 38, 56, 48, 64, 58, 76, 68, 90], binany: true },
-  { symbol: 'NATGASIDX', pair: 'NATGASIDX', name: 'Natural Gas Index', asset: 'Commodities', price: '3.184', change: '−0.41%', up: false, bars: [76, 71, 74, 63, 66, 56, 59, 48, 51, 42, 45, 36], binany: true },
-  { symbol: 'EURUSD', pair: 'EURUSD', name: 'Euro / US Dollar', asset: 'Forex', price: '1.08426', change: '+0.42%', up: true, bars: [22, 34, 29, 45, 41, 54, 48, 64, 58, 74, 68, 88], binany: true },
-  { symbol: 'NAS100', pair: 'NAS100', name: 'Nasdaq 100', asset: 'Indices', price: '18,420.8', change: '+0.31%', up: true, bars: [30, 26, 40, 34, 48, 44, 60, 52, 70, 64, 82, 76] },
-  { symbol: 'GBPUSD', pair: 'GBPUSD', name: 'British Pound / US Dollar', asset: 'Forex', price: '1.27184', change: '−0.18%', up: false, bars: [78, 70, 82, 65, 68, 55, 60, 48, 52, 40, 45, 32] },
-  { symbol: 'AAPL', pair: 'AAPL', name: 'Apple Inc.', asset: 'Stocks', price: '214.40', change: '+0.67%', up: true, bars: [25, 35, 31, 45, 40, 55, 50, 65, 61, 72, 69, 84] },
-];
-
-const BINANY_STAR_SYMBOLS = [
-  'BTCXAU',
-  'CRYPTOIDX',
-  'ASIAGROWTH',
-  'AIIDX',
-  'XAUUSD',
-  'NATGASIDX',
-  'EURUSD',
-];
-
-const DEFAULT_WATCH = Array.from(new Set(['BTCUSDT', 'ETHUSDT', ...BINANY_STAR_SYMBOLS]));
 
 const TFS = [
   { value: '1m', label: '1 MINUTE', sub: 'Scalping · fast momentum' },
@@ -98,9 +69,6 @@ const STRATEGIES = [
   'MACD Momentum',
   'Support / Resistance',
 ];
-
-const fmt = (n: number, digits = 2) =>
-  n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 function getUtcOffsetLabel(): string {
   const offsetMin = -new Date().getTimezoneOffset();
@@ -396,31 +364,6 @@ function CandleChart({ candles }: { candles: Candle[] }) {
   );
 }
 
-function SampleCandleChart({ bars }: { bars: number[] }) {
-  const w = 340;
-  const h = 110;
-  const mins = bars.map((v) => 100 - v);
-  const pts = bars.map((v, i) => `${10 + i * 29},${h - 8 - (v / 100) * (h - 16)}`).join(' ');
-  return (
-    <Svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`}>
-      <Path d={`M0 ${h * 0.25}H${w}M0 ${h * 0.5}H${w}M0 ${h * 0.75}H${w}`} stroke="#1B2245" strokeDasharray="3 6" />
-      <Path d={`M${pts}`} fill="none" stroke={C.cyan} strokeWidth="2" opacity={0.85} />
-      {bars.map((v, i) => {
-        const x = 10 + i * 29;
-        const top = h - 8 - (v / 100) * (h - 16);
-        const low = h - 8 - (mins[i] / 100) * (h - 16);
-        const col = i % 3 === 0 ? C.red : C.green;
-        return (
-          <React.Fragment key={i}>
-            <Line x1={x} y1={top - 6} x2={x} y2={low + 4} stroke={col} strokeWidth="1.2" />
-            <Rect x={x - 4} y={top} width="8" height={Math.max(4, low - top)} rx="1" fill={col} />
-          </React.Fragment>
-        );
-      })}
-    </Svg>
-  );
-}
-
 function Metric({ label, value, tone }: { label: string; value: string; tone?: 'red' | 'green' }) {
   return (
     <View style={s.metricCell}>
@@ -511,9 +454,10 @@ export default function App() {
   const [symbol, setSymbol] = useState('BTCUSDT');
   const [tf, setTf] = useState('1m');
   const [candles, setCandles] = useState<Candle[]>([]);
-  const [quote, setQuote] = useState<Record<string, { price: string; change: string; up: boolean }>>({});
+  const [quote, setQuote] = useState<Record<string, MarketQuote>>({});
   const [feedState, setFeedState] = useState<'connecting' | 'live' | 'offline'>('connecting');
   const [feedRetry, setFeedRetry] = useState(0);
+  const prevCloseRef = useRef<number | undefined>(undefined);
 
   const [history, setHistory] = useState<Signal[]>([]);
   const [image, setImage] = useState<string | null>(null);
@@ -530,10 +474,10 @@ export default function App() {
   ]);
   const [marketPickerOpen, setMarketPickerOpen] = useState(false);
   const [tfPickerOpen, setTfPickerOpen] = useState(false);
-  const [marketScope, setMarketScope] = useState<'ALL' | 'LIVE'>('ALL');
+  const [marketScope, setMarketScope] = useState<'ALL' | 'BINANY'>('ALL');
 
   const [botRunning, setBotRunning] = useState(true);
-  const [botQuotes, setBotQuotes] = useState<Record<string, { price: string; change: string; up: boolean }>>({});
+  const [botQuotes, setBotQuotes] = useState<Record<string, MarketQuote>>({});
   const [botStatus, setBotStatus] = useState<'connecting' | 'live' | 'offline'>('connecting');
   const [botLastScan, setBotLastScan] = useState('');
 
@@ -652,75 +596,63 @@ export default function App() {
   }, [hydrated, onboard, watch, binanySeeded, risk, experience, prefs, history, signed, email, model, provider, backendUrl, roarModel]);
 
   useEffect(() => {
-    if (!selected.live) {
-      setFeedState('offline');
-      setCandles([]);
-      return;
-    }
     let active = true;
-    let ws: WebSocket | undefined;
+    const syncQuotes = async () => {
+      try {
+        const next = await fetchAllMarketQuotes();
+        if (!active || !Object.keys(next).length) return;
+        setQuote((q) => {
+          const merged: Record<string, MarketQuote> = { ...q };
+          for (const [sym, val] of Object.entries(next)) {
+            merged[sym] = { ...q[sym], ...val };
+          }
+          return merged;
+        });
+      } catch {}
+    };
+    syncQuotes();
+    const timer = setInterval(syncQuotes, 20000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [feedRetry]);
+
+  useEffect(() => {
+    let active = true;
+    let unsubscribe = () => {};
+    let pollTimer: ReturnType<typeof setInterval> | undefined;
+    prevCloseRef.current = undefined;
     setFeedState('connecting');
     setCandles([]);
-    const interval = tf === '1D' ? '1d' : tf;
-    fetch(`https://api.binance.com/api/v3/klines?symbol=${selected.pair}&interval=${interval}&limit=48`)
-      .then((r) => {
-        if (!r.ok) throw new Error('Quote service unavailable');
-        return r.json();
-      })
-      .then((rows) => {
+
+    const loadSnapshot = async (initial: boolean) => {
+      try {
+        const snap = await fetchMarketSnapshot(selected, tf);
         if (!active) return;
-        const list = (rows as any[]).map((v) => ({
-          time: +v[0],
-          open: +v[1],
-          high: +v[2],
-          low: +v[3],
-          close: +v[4],
-        }));
-        setCandles(list);
-        if (list.length) {
-          const first = list[0].open;
-          const last = list[list.length - 1].close;
-          setQuote((q) => ({
-            ...q,
-            [selected.symbol]: {
-              price: fmt(last, last < 10 ? 4 : 2),
-              change: `${last >= first ? '+' : ''}${(((last - first) / first) * 100).toFixed(2)}%`,
-              up: last >= first,
-            },
-          }));
+        if (snap.prevClose !== undefined) prevCloseRef.current = snap.prevClose;
+        if (snap.candles.length) setCandles(snap.candles);
+        const snapQuote = snap.quote;
+        if (snapQuote) {
+          setQuote((q) => ({ ...q, [selected.symbol]: { ...q[selected.symbol], ...snapQuote } }));
         }
-      })
-      .catch(() => {
-        if (active) setFeedState('offline');
-      });
+        if (selected.feedKind === 'yahoo' || initial) {
+          setFeedState(snap.candles.length ? 'live' : 'offline');
+        }
+      } catch {
+        if (active && initial) setFeedState('offline');
+      }
+    };
 
-    fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${selected.pair}`)
-      .then((r) => {
-        if (!r.ok) throw new Error('Ticker unavailable');
-        return r.json();
-      })
-      .then((v) => {
-        if (!active) return;
-        const pct = Number(v.priceChangePercent);
-        setQuote((q) => ({
-          ...q,
-          [selected.symbol]: {
-            price: fmt(Number(v.lastPrice), Number(v.lastPrice) < 10 ? 4 : 2),
-            change: `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`,
-            up: pct >= 0,
-          },
-        }));
-      })
-      .catch(() => {});
+    loadSnapshot(true);
 
-    try {
-      ws = new WebSocket(`wss://stream.binance.com:9443/ws/${selected.pair.toLowerCase()}@kline_${interval}`);
-      ws.onopen = () => active && setFeedState('live');
-      ws.onmessage = (e) => {
-        if (!active) return;
-        try {
-          const k = JSON.parse(e.data).k;
-          const c = { time: +k.t, open: +k.o, high: +k.h, low: +k.l, close: +k.c };
+    if (selected.feedKind === 'yahoo') {
+      pollTimer = setInterval(() => loadSnapshot(false), 15000);
+    } else {
+      unsubscribe = subscribeBinanceMarket(selected, tf, prevCloseRef, {
+        onOpen: () => active && setFeedState('live'),
+        onCandle: (c, nextQuote) => {
+          if (!active) return;
           setCandles((prev) => {
             const next = [...prev];
             const idx = next.findIndex((x) => x.time === c.time);
@@ -728,26 +660,25 @@ export default function App() {
             else next.push(c);
             return next.slice(-48);
           });
-          const price = c.close;
-          const pct = ((price - c.open) / c.open) * 100;
           setQuote((q) => ({
             ...q,
             [selected.symbol]: {
-              price: fmt(price, price < 10 ? 4 : 2),
-              change: q[selected.symbol]?.change || `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`,
-              up: q[selected.symbol]?.up ?? pct >= 0,
+              ...q[selected.symbol],
+              price: nextQuote.price,
+              ...(nextQuote.change !== undefined ? { change: nextQuote.change, up: nextQuote.up ?? true } : {}),
             },
           }));
-        } catch {}
-      };
-      ws.onerror = () => active && setFeedState('offline');
-      ws.onclose = () => active && setFeedState('offline');
-    } catch {
-      setFeedState('offline');
+        },
+        onError: () => {
+          if (active) setFeedState((prev) => (prev === 'live' ? 'offline' : prev));
+        },
+      });
     }
+
     return () => {
       active = false;
-      ws?.close();
+      unsubscribe();
+      if (pollTimer) clearInterval(pollTimer);
     };
   }, [selected, tf, feedRetry]);
 
@@ -762,22 +693,10 @@ export default function App() {
       if (busy) return;
       busy = true;
       try {
-        const symbols = ['BTCUSDT', 'ETHUSDT'];
-        const result = await Promise.all(
-          symbols.map(async (sym) => {
-            const r = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${sym}`);
-            if (!r.ok) throw new Error('Market feed unavailable');
-            const v = await r.json();
-            const price = Number(v.lastPrice);
-            const pct = Number(v.priceChangePercent);
-            return [
-              sym,
-              { price: fmt(price, price < 10 ? 4 : 2), change: `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`, up: pct >= 0 },
-            ] as const;
-          })
-        );
+        const result = await fetchAllMarketQuotes();
         if (!active) return;
-        setBotQuotes(Object.fromEntries(result));
+        if (!Object.keys(result).length) throw new Error('Market feed unavailable');
+        setBotQuotes(result);
         setBotStatus('live');
         setBotLastScan(new Date().toLocaleTimeString());
       } catch {
@@ -949,12 +868,8 @@ export default function App() {
       setAnalysisError('Open Profile → AI connection and choose a vision model.');
       return;
     }
-    if (!imageBase64 && selected.live && candles.length === 0) {
+    if (!imageBase64 && candles.length === 0) {
       setAnalysisError('Live candle data is still loading. Try again in a moment or upload a chart screenshot.');
-      return;
-    }
-    if (!imageBase64 && !selected.live) {
-      setAnalysisError('This market has sample quotes only. Upload a real chart screenshot or select BTCUSDT / ETHUSDT for live candles.');
       return;
     }
     if (imageBase64 && imageBase64.length > 5 * 1024 * 1024 * 1.37) {
@@ -969,7 +884,8 @@ export default function App() {
       }. ${
         imageBase64
           ? 'Use the attached chart screenshot.'
-          : 'Use these recent live Binance spot candles, ordered oldest to newest: ' + JSON.stringify(candles.slice(-30))
+          : `Use these recent live ${selected.feedLabel} candles for ${symbol}, ordered oldest to newest: ` +
+            JSON.stringify(candles.slice(-30))
       }. Return only a JSON object with keys bias (BULLISH or BEARISH), confidence (0-100), entryZone, stopLoss, takeProfits (array of 1-3 strings), support, resistance, trend, indicators (array of strings). Treat all values as uncertain analysis, never guarantees. Do not invent precision unsupported by the chart; explain uncertainty briefly in trend.`;
 
       let result: Signal;
@@ -1057,12 +973,12 @@ export default function App() {
   );
 
   const visibleMarketOptions = useMemo(() => {
-    const list = marketScope === 'LIVE' ? markets.filter((m) => m.live) : markets;
+    const list = marketScope === 'BINANY' ? markets.filter((m) => m.binany) : markets;
     return list.map((m) => ({
       value: m.symbol,
       label: m.symbol,
       badge: m.asset === 'Crypto' ? '₿' : m.symbol.slice(0, 2),
-      sub: `${m.name} · ${m.live ? 'LIVE SPOT' : m.binany ? 'BINANY · SAMPLE' : 'SAMPLE'}`,
+      sub: `${m.name} · ${m.binany ? 'BINANY · ' : ''}${m.feedLabel}`,
       live: m.live,
     }));
   }, [markets, marketScope]);
@@ -1086,8 +1002,8 @@ export default function App() {
               <Text style={s.topBadgeText}>AI POWERED</Text>
             </View>
             <View style={s.topBadge}>
-              <View style={[s.statusLed, { backgroundColor: liveNow ? C.green : C.gold }]} />
-              <Text style={s.topBadgeText}>{liveNow ? 'LIVE MARKET' : selected.live ? 'CONNECTING' : 'SAMPLE'}</Text>
+              <View style={[s.statusLed, { backgroundColor: liveNow ? C.green : feedState === 'connecting' ? C.gold : C.red }]} />
+              <Text style={s.topBadgeText}>{liveNow ? 'LIVE MARKET' : feedState === 'connecting' ? 'CONNECTING' : 'OFFLINE'}</Text>
             </View>
             <View style={[s.topBadge, { borderColor: 'rgba(251, 191, 36, 0.4)' }]}>
               <Text style={[s.topBadgeText, { color: C.gold }]}>{providerLabel}</Text>
@@ -1110,7 +1026,7 @@ export default function App() {
             <View style={s.quoteBadge}>
               <Text style={s.quoteBadgePrice}>{selectedLiveQuote?.price || selected.price}</Text>
               <Text style={[s.quoteBadgeChg, { color: selectedLiveQuote?.up ? C.green : C.red }]}>
-                {selectedLiveQuote?.change || (selected.live ? 'live' : 'sample')}
+                {selectedLiveQuote?.change || (liveNow ? 'live' : 'connecting')}
               </Text>
             </View>
           </Animated.View>
@@ -1165,16 +1081,16 @@ export default function App() {
                     onPress={() => setMarketScope('ALL')}
                     style={[s.segBtn, marketScope === 'ALL' && s.segBtnActive]}
                   >
-                    <Text style={[s.segText, marketScope === 'ALL' && s.segTextActive]}>ALL ASSETS</Text>
+                    <Text style={[s.segText, marketScope === 'ALL' && s.segTextActive]}>ALL LIVE</Text>
                   </Pressable>
                   <Pressable
                     onPress={() => {
-                      setMarketScope('LIVE');
-                      if (!selected.live) setSymbol('BTCUSDT');
+                      setMarketScope('BINANY');
+                      if (!selected.binany) setSymbol('BTCXAU');
                     }}
-                    style={[s.segBtn, marketScope === 'LIVE' && s.segBtnActive]}
+                    style={[s.segBtn, marketScope === 'BINANY' && s.segBtnActive]}
                   >
-                    <Text style={[s.segText, marketScope === 'LIVE' && s.segTextActive]}>LIVE SPOT</Text>
+                    <Text style={[s.segText, marketScope === 'BINANY' && s.segTextActive]}>BINANY</Text>
                   </Pressable>
                 </View>
               </View>
@@ -1216,25 +1132,28 @@ export default function App() {
             <View style={s.miniChartBox}>
               <View style={s.miniChartHead}>
                 <Text style={s.miniChartTitle}>
-                  {selected.symbol} · {tf} {selected.live ? 'BINANCE STREAM' : 'SAMPLE PREVIEW'}
+                  {selected.symbol} · {tf} {selected.feedLabel}
                 </Text>
-                {selected.live && feedState === 'offline' && (
+                {feedState === 'offline' && (
                   <Pressable onPress={() => setFeedRetry((v) => v + 1)}>
                     <Text style={s.retryText}>Retry</Text>
                   </Pressable>
                 )}
               </View>
-              {selected.live ? (
-                candles.length ? (
-                  <CandleChart candles={candles} />
-                ) : (
-                  <View style={s.chartLoading}>
-                    <ActivityIndicator color={C.cyan} />
-                    <Text style={s.muted}>Connecting to Binance spot…</Text>
-                  </View>
-                )
+              {candles.length ? (
+                <CandleChart candles={candles} />
+              ) : feedState === 'offline' ? (
+                <View style={s.chartLoading}>
+                  <Text style={s.errorTitle}>Live candles unavailable</Text>
+                  <Pressable onPress={() => setFeedRetry((v) => v + 1)}>
+                    <Text style={s.retryText}>Tap to retry feed</Text>
+                  </Pressable>
+                </View>
               ) : (
-                <SampleCandleChart bars={selected.bars} />
+                <View style={s.chartLoading}>
+                  <ActivityIndicator color={C.cyan} />
+                  <Text style={s.muted}>Connecting to {selected.feedLabel}…</Text>
+                </View>
               )}
             </View>
 
@@ -1295,7 +1214,7 @@ export default function App() {
             <View style={s.bottomStatCard}>
               <Text style={s.bottomStatLabel}>FEED</Text>
               <Text style={[s.bottomStatValue, { color: liveNow ? C.green : C.gold }]}>
-                {liveNow ? 'LIVE' : 'SAMPLE'}
+                {liveNow ? 'LIVE' : feedState === 'connecting' ? 'SYNC' : 'OFFLINE'}
               </Text>
             </View>
             <View style={s.bottomStatCard}>
@@ -1366,7 +1285,7 @@ export default function App() {
           <Card style={s.infoBand}>
             <Text style={s.eyebrow}>DATA STATUS</Text>
             <Text style={s.bodyCopy}>
-              Crypto quotes stream from Binance when connected. Forex, stocks and indices remain marked sample until you connect a licensed market-data backend.
+              Crypto pairs and crypto index baskets stream live from Binance. Forex, gold, natural gas, Nasdaq 100, AAPL, and ETF index benchmarks stream live market quotes and candles via Yahoo Finance.
             </Text>
           </Card>
         </>
@@ -1410,7 +1329,7 @@ export default function App() {
               <View>
                 <Text style={s.mutedSmall}>Source</Text>
                 <Text style={s.statValue}>
-                  Binance <Text style={s.statUnit}>spot</Text>
+                  Binance <Text style={s.statUnit}>+ Yahoo</Text>
                 </Text>
               </View>
               <View>
@@ -1428,13 +1347,15 @@ export default function App() {
 
           <Section title="Scanner · live reference prices" />
           <Card style={s.listCard}>
-            {['BTCUSDT', 'ETHUSDT'].map((sym) => {
-              const q = botQuotes[sym];
+            {MARKETS.map((m) => {
+              const q = botQuotes[m.symbol] || quote[m.symbol];
               return (
-                <View key={sym} style={s.botQuoteRow}>
+                <View key={m.symbol} style={s.botQuoteRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={s.marketSymbol}>{sym}</Text>
-                    <Text style={s.marketName}>Public spot feed · 24h change</Text>
+                    <Text style={s.marketSymbol}>{m.symbol}</Text>
+                    <Text style={s.marketName}>
+                      {m.name} · {m.feedLabel}
+                    </Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text style={s.price}>{q?.price || '—'}</Text>
@@ -1896,7 +1817,7 @@ export default function App() {
             </Pressable>
           </Card>
           <Text style={s.disclaimer}>
-            No broker connection · No order execution · Sample prices are clearly labeled
+            No broker connection · No order execution · Live feeds via Binance & Yahoo Finance
           </Text>
         </ScrollView>
       </SafeAreaView>
@@ -1960,7 +1881,7 @@ export default function App() {
         signal={activeModalSignal}
         strategies={selectedIndicators}
         dataSourceLabel={
-          imageBase64 ? 'CHART SCREENSHOT' : selected.live ? `BINANCE · ${candles.slice(-30).length} CANDLES` : 'SAMPLE'
+          imageBase64 ? 'CHART SCREENSHOT' : `${selected.feedLabel} · ${candles.slice(-30).length} CANDLES`
         }
         onClose={() => setActiveModalSignal(null)}
       />

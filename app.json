@@ -2,7 +2,7 @@
   "expo": {
     "name": "ApexPulse AI",
     "slug": "apexpulse-ai",
-    "version": "1.0.5",
+    "version": "1.0.7",
     "orientation": "portrait",
     "newArchEnabled": true,
     "userInterfaceStyle": "dark",
